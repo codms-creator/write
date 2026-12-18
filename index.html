@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>글쓰기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+         background: #f4f1ea; color: #222; font-size: 18px; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 12px; }
+  .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  label { display: block; font-weight: bold; margin: 12px 0 6px; }
+  .classes { border: 0; padding: 0; margin: 12px 0 0; }
+  .classes legend { font-weight: bold; margin-bottom: 6px; padding: 0; }
+  .classes label { display: inline-block; margin: 4px 6px 4px 0; font-weight: normal; }
+  .classes input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .classes span.btn { display: inline-block; padding: 8px 14px; border: 2px solid #2f5d50;
+                      border-radius: 8px; background: #fff; cursor: pointer; }
+  .classes input:checked + span.btn { background: #2f5d50; color: #fff; }
+  .classes input:focus-visible + span.btn { outline: 3px solid #e0a800; }
+  input { font-size: 18px; padding: 8px 10px; width: 100%; max-width: 280px;
+          border: 1px solid #aaa; border-radius: 8px; }
+  button { font-size: 18px; padding: 10px 20px; margin-top: 16px; border: 0; border-radius: 8px;
+           background: #2f5d50; color: #fff; cursor: pointer; }
+  button:disabled { background: #999; cursor: default; }
+  #prompt { white-space: pre-wrap; line-height: 1.6; }
+  textarea { width: 100%; min-height: 55vh; font-size: 19px; line-height: 1.8; padding: 14px;
+             border: 1px solid #aaa; border-radius: 10px; resize: vertical; font-family: inherit; }
+  textarea[readonly] { background: #eee; }
+  .bar { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between;
+         margin-top: 8px; font-size: 15px; color: #555; }
+  #feedback { display: none; background: #fff4c2; border-left: 6px solid #e0a800; }
+  #feedback.new { animation: blink 1s 3; }
+  @keyframes blink { 50% { background: #ffe066; } }
+  .msg { color: #b00020; font-weight: bold; margin-top: 10px; }
+  .msg:empty { display: none; }
+  .warn { background: #ffe9e9; border-left: 6px solid #b00020; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">글쓰기</h1>
+
+  <section id="joinBox" class="card">
+    <p>반과 번호를 정확히 입력하세요. 한 번 들어오면 이 기기에서만 내 글을 쓸 수 있어요.</p>
+    <div id="storageWarn" class="card warn hidden" role="alert">
+      이 브라우저는 기기를 기억하지 못해요. 크롬이나 휴대폰 기본 브라우저로 다시 열어 주세요.
+      이대로 쓰면 새로 고침했을 때 다시 못 들어올 수 있어요.
+    </div>
+    <form id="joinForm" autocomplete="off">
+      <fieldset id="cls" class="classes">
+        <legend>반</legend>
+        <span id="clsLoading">반 목록을 불러오는 중…</span>
+      </fieldset>
+      <label for="num">번호</label>
+      <input id="num" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3">
+      <div id="nameWrap">
+        <label for="name">이름</label>
+        <input id="name" type="text" maxlength="20" autocomplete="off">
+      </div>
+      <button id="joinBtn" type="submit">글쓰기 시작</button>
+    </form>
+    <div id="joinMsg" class="msg" role="alert"></div>
+  </section>
+
+  <section id="writeBox" class="hidden">
+    <div class="card">
+      <div id="who" style="font-weight:bold;margin-bottom:8px"></div>
+      <div id="prompt"></div>
+    </div>
+    <div id="feedback" class="card" role="status">
+      <strong>선생님 피드백</strong>
+      <div id="fbText" style="margin-top:6px;white-space:pre-wrap"></div>
+    </div>
+    <div id="stateMsg" class="msg" role="alert"></div>
+    <textarea id="text" autocomplete="off" spellcheck="false"
+              placeholder="여기에 글을 쓰세요. 글이 바뀌면 30초 안에 자동으로 저장돼요."></textarea>
+    <div class="bar">
+      <span id="count">공백 제외 0자</span>
+      <span id="status">아직 저장 전</span>
+    </div>
+    <div id="tempMsg" class="msg" role="status"></div>
+    <div id="minMsg" class="msg" role="alert"></div>
+    <button id="doneBtn" type="button">다 썼어요 (제출하고 이 기기에서 나가기)</button>
+    <div id="confirmBox" class="card warn hidden" role="alertdialog" aria-labelledby="confirmText">
+      <p id="confirmText"><strong>정말 다 썼나요?</strong> 제출하면 이 기기에서는 다시 이어 쓸 수 없어요.</p>
+      <button id="confirmYes" type="button">네, 제출할게요</button>
+      <button id="confirmNo" type="button" style="background:#777;margin-left:8px">아니요, 더 쓸게요</button>
+    </div>
+  </section>
+
+  <section id="doneBox" class="card hidden">
+    <p><strong>제출됐어요. 수고했어요!</strong></p>
+    <p id="doneInfo"></p>
+  </section>
+</main>
+
+<script>
+/* 구글 바깥 주소에서 돌 때 google.script.run을 흉내 냄.
+   요청에 구글 로그인 정보(쿠키)를 싣지 않아서 학생 계정 나이 제한에 걸리지 않음. */
+var API_URL = 'https://script.google.com/macros/s/AKfycbyufcxPogawUD2BP6a2q3nDSV0C_mikgvJP6-e2WyW8Uc0tuTURuNYLBnU8CRraSQr8/exec';
+var google = { script: { run: makeRunner_(null, null) } };
+function makeRunner_(ok, fail) {
+  function call(fn) {
+    return function () {
+      var args = Array.prototype.slice.call(arguments);
+      fetch(API_URL, {
+        method: 'POST', credentials: 'omit', redirect: 'follow', cache: 'no-store',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ fn: fn, args: args })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('서버 응답 ' + r.status);
+        return r.json();
+      }).then(function (d) {
+        if (d && d.ok) { if (ok) ok(d.result); }
+        else { if (fail) fail(new Error((d && d.error) || '알 수 없는 오류')); }
+      }).catch(function (err) {
+        if (fail) fail(new Error(navigator.onLine === false ? '인터넷 연결이 끊겼어요' : ('연결 오류: ' + (err && err.message || err))));
+      });
+    };
+  }
+  return {
+    withSuccessHandler: function (f) { return makeRunner_(f, fail); },
+    withFailureHandler: function (f) { return makeRunner_(ok, f); },
+    getPageInfo: call('getPageInfo'), join: call('join'), save: call('save')
+  };
+}
+</script>
+<script>
+(function () {
+  var SAVE_MS = 30000;          // 글이 바뀌었는지 확인하는 간격
+  var HEARTBEAT_MS = 90000;     // 글이 안 바뀌어도 피드백·마감 여부를 확인하는 간격
+  var CLOSED_POLL_MS = 60000;   // 마감 중에 다시 열렸는지 확인하는 간격
+  var BIG_INSERT = 45;          // 한 번에 이만큼 넘게 들어오면 붙여넣기로 봄
+  var COUNTER_MS = 10000;       // 붙여넣기 시도·창 이탈 기록은 최소 10초 간격으로 모아서 보냄
+  var SLOW_MS = 8000;
+  var STUCK_MS = 25000;          // 저장·입장 요청이 이만큼 답이 없으면 멈춘 것으로 보고 다시 보냄           // 입장·제출이 이보다 오래 걸리면 기다려 달라는 안내를 보여 줌
+  var AWAY_MIN_SEC = 5;         // 이보다 짧게 나갔다 오면 이탈로 세지 않음
+  var TOKENS_KEY = 'writingTool_tokens';
+  var $ = function (id) { return document.getElementById(id); };
+
+  var st = { cls: '', num: 0, name: '', token: '', round: '', joined: false, submitted: false,
+             open: true, minChars: 0, leaves: 0, pastes: 0, awaySec: 0, awayStart: 0,
+             lastSentText: null, lastSentAt: 0, inflight: false, finalWaiting: false, callId: 0, inflightAt: 0, joinId: 0,
+             lastFb: '', prev: '', internalClip: null, composing: false, compStart: '', submitting: false, dragInternal: false, unloading: false,
+             countersDirty: false, maxNum: 40, loopId: 0 };
+
+  /* ---------- 브라우저 저장소 ---------- */
+  var storageOK = (function () {
+    try { localStorage.setItem('wt_test', '1'); localStorage.removeItem('wt_test'); return true; }
+    catch (e) { return false; }
+  })();
+  function loadTokens() { try { return JSON.parse(localStorage.getItem(TOKENS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function tokenFor(cls, num) { return loadTokens()[cls + '_' + num] || ''; }
+  function saveToken(cls, num, token) {
+    try { var m = loadTokens(); m[cls + '_' + num] = token; localStorage.setItem(TOKENS_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function draftKey() { return 'writingTool_draft_' + st.round + '_' + st.cls + '_' + st.num; }
+  function saveDraft(t) { try { localStorage.setItem(draftKey(), JSON.stringify({ t: Date.now(), text: t })); } catch (e) {} }
+  function loadDraft() {
+    try { var d = JSON.parse(localStorage.getItem(draftKey()) || 'null'); return (d && typeof d.text === 'string') ? d : null; }
+    catch (e) { return null; }
+  }
+  function forgetHere() {
+    try {
+      var m = loadTokens(); delete m[st.cls + '_' + st.num];
+      localStorage.setItem(TOKENS_KEY, JSON.stringify(m));
+      localStorage.removeItem(draftKey());
+    } catch (e) {}
+  }
+  function newToken() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+  function isPhone() { return /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || ''); }
+
+  /* ---------- 화면 표시 ---------- */
+  var tempTimer = null;
+  function tempMsg(s) {
+    $('tempMsg').textContent = s;
+    clearTimeout(tempTimer);
+    tempTimer = setTimeout(function () { $('tempMsg').textContent = ''; }, 4000);
+  }
+  function showFeedback(fb) {
+    fb = fb || '';
+    var box = $('feedback');
+    if (!fb) { box.style.display = 'none'; st.lastFb = ''; return; }
+    box.style.display = 'block';
+    $('fbText').textContent = fb;
+    if (fb !== st.lastFb) {
+      box.classList.remove('new'); void box.offsetWidth; box.classList.add('new');
+      st.lastFb = fb;
+    }
+  }
+  function setOpen(open, lastSaved) {
+    if (open === st.open && !lastSaved) return;
+    st.open = open;
+    $('text').readOnly = !open;
+    $('doneBtn').disabled = !open;
+    if (open) {
+      $('stateMsg').textContent = '';
+    } else {
+      $('confirmBox').classList.add('hidden');
+      $('stateMsg').textContent = '글쓰기가 마감됐어요. ' +
+        (lastSaved ? '마지막으로 저장된 시각은 ' + lastSaved + '이에요.' : '') +
+        ' 선생님이 다시 열면 이어서 쓸 수 있어요.';
+    }
+  }
+  // 회차가 바뀌었거나 연결이 끊긴 경우: 잠깐 안내한 뒤 입장 화면으로 되돌림 (반·번호는 그대로 둠)
+  function lockOut(msg) {
+    st.joined = false; st.submitting = false; st.finalWaiting = false;
+    if (st.loopId) { clearInterval(st.loopId); st.loopId = 0; }
+    $('text').readOnly = true;
+    $('doneBtn').disabled = true;
+    $('stateMsg').textContent = msg;
+    setTimeout(function () {
+      google.script.run.withSuccessHandler(function (info) { applyInfo(info); }).getPageInfo();
+      $('text').value = ''; $('text').readOnly = false; $('doneBtn').disabled = false;
+      $('stateMsg').textContent = ''; $('tempMsg').textContent = ''; $('minMsg').textContent = '';
+      showFeedback('');
+      $('confirmBox').classList.add('hidden');
+      $('writeBox').classList.add('hidden');
+      $('joinBox').classList.remove('hidden');
+      $('joinMsg').textContent = msg;
+      $('joinBtn').focus();
+    }, 2500);
+  }
+  function noSpaceLen() { return $('text').value.replace(/\s/g, '').length; }
+  function updateCount() {
+    var n = noSpaceLen(), m = st.minChars || 0;
+    if (m > 0) {
+      $('count').textContent = '공백 제외 ' + n + '자 / 최소 ' + m + '자' + (n >= m ? ' (채웠어요!)' : ' (' + (m - n) + '자 더)');
+      if (n >= m) $('minMsg').textContent = '';
+    } else {
+      $('count').textContent = '공백 제외 ' + n + '자';
+    }
+  }
+
+  /* ---------- 들어오기 ---------- */
+  function fillClasses(list) {
+    var box = $('cls');
+    var loading = $('clsLoading'); if (loading) loading.remove();
+    list.forEach(function (c) {
+      var lab = document.createElement('label');
+      var r = document.createElement('input');
+      r.type = 'radio'; r.name = 'cls'; r.value = c;
+      var sp = document.createElement('span'); sp.className = 'btn'; sp.textContent = c + '반';
+      lab.appendChild(r); lab.appendChild(sp); box.appendChild(lab);
+    });
+  }
+  function getCls() {
+    var r = document.querySelector('input[name="cls"]:checked');
+    return r ? r.value : '';
+  }
+  function applyInfo(info) {
+    st.round = info.round || '';
+    st.minChars = info.minChars || 0;
+    st.maxNum = info.maxNum || 40;
+    $('title').textContent = info.title || '글쓰기';
+    document.title = info.title || '글쓰기';
+  }
+
+  function doJoin(retried) {
+    var cls = getCls();
+    var numText = $('num').value.trim();
+    var name = $('name').value.trim();
+    if (!cls) { $('joinMsg').textContent = '반을 골라 주세요.'; return; }
+    if (!/^[0-9]{1,3}$/.test(numText) || Number(numText) < 1 || Number(numText) > st.maxNum) {
+      $('joinMsg').textContent = '번호는 1부터 ' + st.maxNum + ' 사이 숫자로 입력해 주세요.'; return;
+    }
+    var num = Number(numText);
+    if (!$('nameWrap').classList.contains('hidden') && !name) { $('joinMsg').textContent = '이름을 입력해 주세요.'; return; }
+    var token = tokenFor(cls, num) || newToken();
+    $('joinBtn').disabled = true;
+    $('joinMsg').textContent = '들어가는 중…';
+    var jid = ++st.joinId;
+    var joinStuck = setTimeout(function () {
+      if (jid !== st.joinId || st.joined) return;
+      $('joinBtn').disabled = false;
+      $('joinMsg').textContent = "응답이 너무 늦어요. '글쓰기 시작'을 한 번 더 눌러 주세요.";
+    }, STUCK_MS);
+    var joinSlow = setTimeout(function () {
+      $('joinMsg').textContent = '동시에 들어오는 친구가 많아 순서대로 처리하고 있어요. 버튼을 다시 누르지 말고 잠시만 기다려 주세요.';
+    }, SLOW_MS);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        clearTimeout(joinSlow); clearTimeout(joinStuck);
+        if (jid !== st.joinId) return;   // 다시 누른 뒤에 도착한 옛 답
+        $('joinBtn').disabled = false;
+        if (res && res.reload && !retried) {
+          // 새 글쓰기로 바뀐 경우: 새 정보를 받아 한 번 더 시도
+          google.script.run.withSuccessHandler(function (info) { applyInfo(info); doJoin(true); })
+            .withFailureHandler(function () { $('joinMsg').textContent = '새로 고침(F5) 해 주세요.'; })
+            .getPageInfo();
+          return;
+        }
+        if (!res || !res.ok) { $('joinMsg').textContent = (res && res.msg) || '들어가지 못했어요.'; return; }
+        st.cls = cls; st.num = num; st.token = token; st.name = res.name || '';
+        st.round = res.round || st.round;
+        st.leaves = res.leaves; st.pastes = res.pastes; st.awaySec = res.awaySec || 0;
+        st.minChars = res.minChars || 0;
+        st.joined = true;
+        saveToken(cls, num, token);
+        // 이 기기에 남은 글이 서버 글보다 나중에 고친 것이면 그것을 씀 (길이가 아니라 시각으로 비교)
+        var draft = loadDraft();
+        var text = res.text || '';
+        if (draft && draft.text !== text && draft.t > (res.lastChanged || 0)) text = draft.text;
+        $('text').value = text;
+        st.prev = text;
+        st.lastSentText = res.text || '';
+        st.lastSentAt = Date.now();
+        updateCount();
+        $('who').textContent = cls + '반 ' + num + '번' + (st.name ? ' ' + st.name : '') +
+          '  (내 이름이 아니면 손을 들어 주세요)';
+        $('prompt').textContent = res.prompt || '';
+        $('title').textContent = res.title || $('title').textContent;
+        showFeedback(res.feedback);
+        st.open = !res.open; setOpen(res.open);
+        $('joinBox').classList.add('hidden');
+        $('writeBox').classList.remove('hidden');
+        $('text').focus();
+        if (!st.loopId) st.loopId = setInterval(loop, 5000);
+        if (text !== st.lastSentText) save();
+      })
+      .withFailureHandler(function (err) {
+        clearTimeout(joinSlow); clearTimeout(joinStuck);
+        if (jid !== st.joinId) return;
+        $('joinBtn').disabled = false;
+        $('joinMsg').textContent = '들어가지 못했어요. 다시 눌러 주세요. (오류: ' + ((err && err.message) || err) + ')';
+      })
+      .join(cls, num, name, token, isPhone() ? '휴대폰' : '노트북', st.round);
+  }
+  $('joinForm').addEventListener('submit', function (e) { e.preventDefault(); doJoin(false); });
+
+  /* ---------- 저장 ---------- */
+  function loop() {
+    if (st.joined && !st.submitted && st.inflight && Date.now() - st.inflightAt > STUCK_MS) {
+      // 구글 쪽에서 요청이 멈춘 경우: 그 요청은 버리고 새로 보냄 (늦게 온 옛 요청은 서버가 저장 순번으로 걸러 냄)
+      var wasFinal = st.inflightFinal, cbDone = st.inflightOnDone, waiting = st.finalWaiting;
+      st.inflight = false; st.callId++; st.finalWaiting = false; st.countersDirty = true;
+      $('status').textContent = '저장 응답이 늦어 다시 보내는 중이에요. 글은 이 기기에 보관돼 있어요.';
+      if (wasFinal) save(true, cbDone);
+      else if (waiting) save(true, typeof waiting === 'function' ? waiting : null);
+      else save();
+      return;
+    }
+    if (!st.joined || st.submitted || st.submitting) return;
+    var now = Date.now();
+    if (!st.open) { if (now - st.lastSentAt >= CLOSED_POLL_MS) save(); return; }
+    var changed = $('text').value !== st.lastSentText;
+    if (changed && now - st.lastSentAt >= SAVE_MS) save();
+    else if (st.countersDirty && now - st.lastSentAt >= COUNTER_MS) save();
+    else if (now - st.lastSentAt >= HEARTBEAT_MS) save();
+  }
+
+  function save(final, onDone) {
+    if (!st.joined) { if (final && onDone) onDone(null); return; }
+    if (st.inflight) {
+      if (final) { st.finalWaiting = onDone || true; }
+      return;
+    }
+    st.inflight = true;
+    var id = ++st.callId;
+    st.inflightAt = Date.now(); st.inflightFinal = !!final; st.inflightOnDone = onDone;
+    var text = $('text').value;
+    st.lastSentAt = Date.now();
+    st.countersDirty = false;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (id !== st.callId) return;   // 이미 버리고 새로 보낸 요청의 늦은 답
+        st.inflight = false;
+        handleSaveResult(res, text, final, onDone);
+        if (st.finalWaiting) {
+          var cb = st.finalWaiting; st.finalWaiting = false;
+          save(true, typeof cb === 'function' ? cb : null);
+        }
+      })
+      .withFailureHandler(function () {
+        if (id !== st.callId) return;
+        st.inflight = false;
+        st.countersDirty = true;
+        $('status').textContent = '저장 실패 — 글은 이 기기에 임시 보관 중이에요. 잠시 뒤 다시 저장돼요.';
+        if (final && onDone) onDone(null);
+        if (st.finalWaiting) {
+          // 자동 저장이 실패한 직후 누른 제출은 버리지 않고 바로 한 번 더 시도
+          var cb = st.finalWaiting; st.finalWaiting = false;
+          save(true, typeof cb === 'function' ? cb : null);
+        }
+      })
+      .save({ cls: st.cls, num: st.num, token: st.token, round: st.round, text: text,
+              leaves: st.leaves, pastes: st.pastes, awaySec: st.awaySec,
+              ts: Date.now(), final: !!final });
+  }
+
+  function handleSaveResult(res, text, final, onDone) {
+    if (!res) { if (final && onDone) onDone(null); return; }
+    if (res.kicked) { lockOut(res.msg); if (final && onDone) onDone(null); return; }
+    if (!res.ok) { $('status').textContent = res.msg || '저장하지 못했어요.'; if (final && onDone) onDone(null); return; }
+    showFeedback(res.feedback);
+    if (typeof res.minChars === 'number' && res.minChars !== st.minChars) { st.minChars = res.minChars; updateCount(); }
+    if (!res.open) {
+      setOpen(false, res.lastSaved);
+      $('status').textContent = res.lastSaved ? '마감 — 마지막 저장 ' + res.lastSaved : '마감';
+      if ($('text').value !== st.lastSentText) {
+        $('stateMsg').textContent = '글쓰기가 마감됐어요. 마지막에 쓴 내용은 아직 선생님께 저장되지 않았지만 ' +
+          '이 기기에 남아 있어요. 창을 닫지 말고 선생님께 말씀해 주세요. 선생님이 다시 열면 자동으로 저장돼요.';
+      }
+    } else {
+      setOpen(true);
+      if (res.saved) { st.lastSentText = text; }
+      if (res.savedAt) $('status').textContent = '저장됨 ' + res.savedAt;
+    }
+    if (final && onDone) onDone(res);
+  }
+
+  /* ---------- 다 썼어요 ---------- */
+  $('doneBtn').addEventListener('click', function () {
+    if (!st.open) { $('minMsg').textContent = '글쓰기가 마감돼서 제출할 수 없어요. 선생님께 말씀해 주세요.'; return; }
+    if (st.minChars > 0 && noSpaceLen() < st.minChars) {
+      $('minMsg').textContent = '아직 ' + (st.minChars - noSpaceLen()) + '자 더 써야 해요. (최소 ' + st.minChars + '자, 공백 제외)';
+      return;
+    }
+    // 브라우저 확인 창(confirm)은 일부 앱 안 브라우저에서 뜨지 않으므로 화면 안에서 확인함
+    $('confirmBox').classList.remove('hidden');
+    $('confirmYes').focus();
+  });
+  $('confirmNo').addEventListener('click', function () {
+    $('confirmBox').classList.add('hidden');
+    $('text').focus();
+  });
+  $('confirmYes').addEventListener('click', function () {
+    $('confirmBox').classList.add('hidden');
+    if (!st.open) { $('minMsg').textContent = '글쓰기가 마감돼서 제출할 수 없어요. 선생님께 말씀해 주세요.'; return; }
+    // 확인 상자를 띄운 뒤 글을 지웠을 수 있으므로 최소 글자 수를 한 번 더 확인
+    if (st.minChars > 0 && noSpaceLen() < st.minChars) {
+      $('minMsg').textContent = '아직 ' + (st.minChars - noSpaceLen()) + '자 더 써야 해요. (최소 ' + st.minChars + '자, 공백 제외)';
+      return;
+    }
+    $('doneBtn').disabled = true;
+    $('status').textContent = '제출하는 중…';
+    st.submitting = true;
+    var slowTimer = setTimeout(function () {
+      $('minMsg').textContent = '동시에 제출하는 친구가 많아 순서대로 처리하고 있어요. 창을 닫지 말고 잠시만 기다려 주세요.';
+    }, SLOW_MS);
+    saveDraft($('text').value);
+    save(true, function (res) {
+      clearTimeout(slowTimer);
+      $('minMsg').textContent = '';
+      st.submitting = false;
+      if (res && res.ok && res.open && res.final && $('text').value === st.lastSentText) {
+        st.submitted = true; st.joined = false;
+        forgetHere();
+        $('text').value = '';
+        $('doneInfo').textContent = res.savedAt + '에 선생님께 저장됐어요. 이 기기에서는 내 글을 지웠어요.';
+        $('writeBox').classList.add('hidden');
+        $('doneBox').classList.remove('hidden');
+      } else if (res && res.ok && !res.open) {
+        $('minMsg').textContent = '글쓰기가 마감돼서 제출하지 못했어요. 선생님께 말씀해 주세요.';
+      } else if (res && res.ok && res.open && $('text').value !== st.lastSentText) {
+        $('doneBtn').disabled = false;
+        $('minMsg').textContent = '제출하는 동안 글이 바뀌었어요. 한 번 더 눌러 주세요.';
+      } else {
+        $('doneBtn').disabled = !st.open;
+        $('minMsg').textContent = '제출하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+      }
+    });
+  });
+
+  /* ---------- 붙여넣기 막기 (내 글 안에서 옮기는 것은 허용) ---------- */
+  var ta = $('text');
+  function warnPaste() {
+    st.pastes++;
+    st.countersDirty = true;
+    tempMsg('붙여넣기는 할 수 없어요. 직접 써 주세요. (기록됨)');
+  }
+  function rememberSelection() {
+    var s = ta.selectionStart, e = ta.selectionEnd;
+    if (e > s) st.internalClip = ta.value.substring(s, e);
+  }
+  ta.addEventListener('copy', rememberSelection);
+  ta.addEventListener('cut', rememberSelection);
+  ta.addEventListener('paste', function (e) {
+    var data = '';
+    try { data = (e.clipboardData || window.clipboardData).getData('text'); } catch (err) {}
+    if (data && st.internalClip !== null && data === st.internalClip) { st.allowPaste = true; return; }
+    e.preventDefault();
+    warnPaste();
+  });
+  ta.addEventListener('dragstart', function () { st.dragInternal = true; });
+  ta.addEventListener('dragend', function () { st.dragInternal = false; });
+  ta.addEventListener('drop', function (e) {
+    if (st.dragInternal) return;
+    e.preventDefault();
+    warnPaste();
+  });
+  ta.addEventListener('beforeinput', function (e) {
+    var t = e.inputType || '';
+    if (t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation') {
+      if (st.allowPaste) { st.allowPaste = false; return; }
+      e.preventDefault(); warnPaste(); return;
+    }
+    if (t === 'insertFromDrop') {
+      if (st.dragInternal) return;
+      e.preventDefault(); warnPaste(); return;
+    }
+    // 휴대폰 키보드 클립보드 등: 붙여넣기 신호 없이 긴 글이 한꺼번에 들어오는 경우
+    if ((t === 'insertText' || t === 'insertReplacementText') && e.data && e.data.length > BIG_INSERT) {
+      e.preventDefault(); warnPaste();
+    }
+  });
+  // 한글 조합 중에는 글을 건드리지 않고, 조합이 끝난 뒤에 한꺼번에 들어온 양을 검사함
+  ta.addEventListener('compositionstart', function () { st.composing = true; st.compStart = ta.value; });
+  ta.addEventListener('compositionend', function () {
+    st.composing = false;
+    var base = st.compStart;
+    if (ta.value.length - base.length > BIG_INSERT) {
+      var pos = Math.min(Math.max(ta.selectionStart - (ta.value.length - base.length), 0), base.length);
+      setTimeout(function () {
+        ta.value = base;
+        try { ta.setSelectionRange(pos, pos); } catch (err) {}
+        st.prev = base; updateCount(); saveDraft(base);
+      }, 0);
+      warnPaste();
+    }
+  });
+  ta.addEventListener('input', function (e) {
+    var t = (e && e.inputType) || '';
+    var delta = ta.value.length - st.prev.length;
+    // 위에서 못 막은 경우만 되돌림 (조합 중·실행 취소·내 글 옮기기는 건드리지 않음)
+    if (!st.composing && !(e && e.isComposing) && delta > BIG_INSERT && t === 'insertText') {
+      var pos = Math.max(ta.selectionStart - delta, 0);
+      ta.value = st.prev;
+      try { ta.setSelectionRange(pos, pos); } catch (err) {}
+      warnPaste();
+    }
+    st.prev = ta.value;
+    updateCount();
+    saveDraft(ta.value);
+    // 확인 상자를 띄운 뒤 글을 고치면 상자를 닫아 다시 '다 썼어요'부터 누르게 함
+    $('confirmBox').classList.add('hidden');
+  });
+
+  /* ---------- 다른 창으로 나가기 기록 (5초 넘게 나갔을 때만, 머문 시간 포함) ---------- */
+  function startAway() {
+    if (!st.joined || !st.open || st.unloading || st.awayStart) return;
+    st.awayStart = Date.now();
+  }
+  function endAway() {
+    if (!st.awayStart) return;
+    var sec = Math.round((Date.now() - st.awayStart) / 1000);
+    st.awayStart = 0;
+    if (!st.joined || !st.open || sec < AWAY_MIN_SEC) return;
+    st.leaves++;
+    st.awaySec += sec;
+    st.countersDirty = true;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') startAway(); else endAway();
+  });
+  window.addEventListener('blur', startAway);
+  window.addEventListener('focus', endAway);
+  // focus 신호를 놓치는 브라우저 대비: 글쓰기 칸을 다시 누르거나 치면 돌아온 것으로 봄
+  ta.addEventListener('keydown', endAway);
+  ta.addEventListener('pointerdown', endAway);
+  window.addEventListener('beforeunload', function () { st.unloading = true; });
+  window.addEventListener('pagehide', function () { st.unloading = true; });
+
+  /* ---------- 시작 ---------- */
+  if (!storageOK) $('storageWarn').classList.remove('hidden');
+  google.script.run
+    .withSuccessHandler(function (info) {
+      applyInfo(info);
+      fillClasses(info.classes);
+      if (!info.askName) $('nameWrap').classList.add('hidden');
+      if (!info.open) $('joinMsg').textContent = '지금은 글쓰기 시간이 아니에요. 선생님 안내를 기다려 주세요.';
+    })
+    .withFailureHandler(function (err) { $('joinMsg').textContent = '페이지를 새로 고쳐 주세요. (오류: ' + ((err && err.message) || err) + ')'; })
+    .getPageInfo();
+})();
+</script>
+</body>
+</html>
