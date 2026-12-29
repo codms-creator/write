@@ -77,6 +77,7 @@
       <div id="fbText" style="margin-top:6px;white-space:pre-wrap"></div>
     </div>
     <div id="stateMsg" class="msg" role="alert"></div>
+    <div id="resubMsg" class="msg" role="status"></div>
     <textarea id="text" autocomplete="off" spellcheck="false"
               placeholder="여기에 글을 쓰세요. 글이 바뀌면 30초 안에 자동으로 저장돼요."></textarea>
     <div class="bar">
@@ -85,9 +86,9 @@
     </div>
     <div id="tempMsg" class="msg" role="status"></div>
     <div id="minMsg" class="msg" role="alert"></div>
-    <button id="doneBtn" type="button">다 썼어요 (제출하고 이 기기에서 나가기)</button>
+    <button id="doneBtn" type="button">다 썼어요 (제출하기)</button>
     <div id="confirmBox" class="card warn hidden" role="alertdialog" aria-labelledby="confirmText">
-      <p id="confirmText"><strong>정말 다 썼나요?</strong> 제출하면 이 기기에서는 다시 이어 쓸 수 없어요.</p>
+      <p id="confirmText"><strong>정말 다 썼나요?</strong> 제출한 뒤에도 글쓰기 시간 안에는 이 기기에서 다시 고칠 수 있어요.</p>
       <button id="confirmYes" type="button">네, 제출할게요</button>
       <button id="confirmNo" type="button" style="background:#777;margin-left:8px">아니요, 더 쓸게요</button>
     </div>
@@ -96,6 +97,7 @@
   <section id="doneBox" class="card hidden">
     <p><strong>제출됐어요. 수고했어요!</strong></p>
     <p id="doneInfo"></p>
+    <button id="resumeBtn" type="button">고쳐 쓰기</button>
   </section>
 </main>
 
@@ -319,6 +321,7 @@ function makeRunner_(ok, fail) {
         $('prompt').textContent = res.prompt || '';
         $('title').textContent = res.title || $('title').textContent;
         showFeedback(res.feedback);
+        $('resubMsg').textContent = res.submitted ? "이미 제출한 글이에요. 고친 뒤 '다 썼어요'를 다시 누르면 다시 제출돼요." : '';
         st.open = !res.open; setOpen(res.open);
         $('joinBox').classList.add('hidden');
         $('writeBox').classList.remove('hidden');
@@ -335,6 +338,15 @@ function makeRunner_(ok, fail) {
       .join(cls, num, name, token, isPhone() ? '휴대폰' : '노트북', st.round);
   }
   $('joinForm').addEventListener('submit', function (e) { e.preventDefault(); doJoin(false); });
+  $('resumeBtn').addEventListener('click', function () {
+    st.submitted = false;
+    st.lastSentAt = Date.now();
+    $('doneBox').classList.add('hidden');
+    $('writeBox').classList.remove('hidden');
+    $('doneBtn').disabled = !st.open;
+    $('resubMsg').textContent = "이미 제출한 글이에요. 고친 뒤 '다 썼어요'를 다시 누르면 다시 제출돼요.";
+    $('text').focus();
+  });
 
   /* ---------- 저장 ---------- */
   function loop() {
@@ -452,12 +464,11 @@ function makeRunner_(ok, fail) {
       $('minMsg').textContent = '';
       st.submitting = false;
       if (res && res.ok && res.open && res.final && $('text').value === st.lastSentText) {
-        st.submitted = true; st.joined = false;
-        forgetHere();
-        $('text').value = '';
-        $('doneInfo').textContent = res.savedAt + '에 선생님께 저장됐어요. 이 기기에서는 내 글을 지웠어요.';
+        st.submitted = true;   // 기기 정보와 글은 남겨 두어 글쓰기 시간 안에 다시 고칠 수 있게 함
+        $('doneInfo').textContent = res.savedAt + '에 선생님께 제출됐어요. 더 고치고 싶으면 아래 \'고쳐 쓰기\'를 누르세요. 고친 뒤에는 \'다 썼어요\'를 다시 눌러야 다시 제출돼요.';
         $('writeBox').classList.add('hidden');
         $('doneBox').classList.remove('hidden');
+        $('resumeBtn').focus();
       } else if (res && res.ok && !res.open) {
         $('minMsg').textContent = '글쓰기가 마감돼서 제출하지 못했어요. 선생님께 말씀해 주세요.';
       } else if (res && res.ok && res.open && $('text').value !== st.lastSentText) {
